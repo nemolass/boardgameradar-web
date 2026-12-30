@@ -1,26 +1,107 @@
-﻿import { useEffect, useState } from "react";
-import { fetchDeals, type DealRow } from "./lib/supabase";
+﻿import { useEffect, useMemo, useState } from "react";
+import { BundleCartBar } from "./components/BundleCartBar";
+import { DealsTable } from "./components/DealsTable";
+import { FilterToolbar } from "./components/FilterToolbar";
+import { GameOffersDrawer } from "./components/GameOffersDrawer";
+import { getStoreLogistics } from "./data/storeLogistics";
+import { enrichDealRow } from "./lib/grouping";
+import { fetchComparatorDeals } from "./lib/queries";
+import type { ComparatorSort, DealRow, EnrichedDeal, RadarFilters, ZoneKey } from "./types/radar";
+import "./App.css";
 
-const clp = new Intl.NumberFormat("es-CL", {
-  style: "currency",
-  currency: "CLP",
-  maximumFractionDigits: 0,
-});
+const DEFAULT_FILTERS: RadarFilters = {
+  search: "",
+  zone: "vina_valpo",
+  onlyStock: true,
+  excludePreorder: true,
+  onlyDeals: false,
+  onlyLocalPickup: false,
+  minStores: 2,
+  minDiscountPct: null,
+  sort: "deals",
+};
+
+function readInitialFilters(): RadarFilters {
+  const params = new URLSearchParams(window.location.search);
+  const zoneParam = params.get("zone");
+  const sortParam = params.get("sort");
+
+  const zone: ZoneKey =
+    zoneParam === "vina_valpo" || zoneParam === "santiago" || zoneParam === "regiones"
+      ? zoneParam
+      : DEFAULT_FILTERS.zone;
+
+  const validSorts: ComparatorSort[] = ["deals", "price_asc", "price_desc", "coverage", "recent"];
+  const sort: ComparatorSort =
+    sortParam && validSorts.includes(sortParam as ComparatorSort)
+      ? (sortParam as ComparatorSort)
+      : DEFAULT_FILTERS.sort;
+
+  const minStoresRaw = Number(params.get("minStores"));
+  const minStores = Number.isFinite(minStoresRaw) && minStoresRaw >= 1 ? minStoresRaw : DEFAULT_FILTERS.minStores;
+
+  return {
+    search: params.get("q") ?? DEFAULT_FILTERS.search,
+    zone,
+    onlyStock: params.get("stock") !== "0",
+    excludePreorder: params.get("nopre") !== "0",
+    onlyDeals: params.get("deals") === "1",
+    onlyLocalPickup: params.get("pickup") === "1",
+    minStores,
+    minDiscountPct: null,
+    sort,
+  };
+}
+
+function syncFiltersToUrl(filters: RadarFilters) {
+  const params = new URLSearchParams();
+  if (filters.search.trim()) params.set("q", filters.search.trim());
+  if (filters.zone !== DEFAULT_FILTERS.zone) params.set("zone", filters.zone);
+  if (!filters.onlyStock) params.set("stock", "0");
+  if (!filters.excludePreorder) params.set("nopre", "0");
+  if (filters.onlyDeals) params.set("deals", "1");
+  if (filters.onlyLocalPickup) params.set("pickup", "1");
+  if (filters.minStores !== DEFAULT_FILTERS.minStores) params.set("minStores", String(filters.minStores));
+  if (filters.sort !== DEFAULT_FILTERS.sort) params.set("sort", filters.sort);
+
+  const qs = params.toString();
+  const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+  window.history.replaceState(null, "", nextUrl);
+}
 
 export default function App() {
-  const [search, setSearch] = useState("");
-  const [onlyStock, setOnlyStock] = useState(true);
-  const [minStores, setMinStores] = useState(2);
+  const [filters, setFilters] = useState<RadarFilters>(readInitialFilters);
+  const [debouncedSearch, setDebouncedSearch] = useState(filters.search);
   const [rows, setRows] = useState<DealRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedDeal, setSelectedDeal] = useState<EnrichedDeal | null>(null);
+  const [bundleItems, setBundleItems] = useState<EnrichedDeal[]>([]);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedSearch(filters.search), 250);
+    return () => window.clearTimeout(t);
+  }, [filters.search]);
+
+  useEffect(() => {
+    syncFiltersToUrl(filters);
+  }, [filters]);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError(null);
 
-    fetchDeals({ search, onlyStock, minStores, sort: "deals", limit: 30 })
+    fetchComparatorDeals({
+      search: debouncedSearch,
+      onlyStock: filters.onlyStock,
+      excludePreorder: filters.excludePreorder,
+      minStores: filters.minStores,
+      minDiscountPct: filters.onlyDeals ? 10 : filters.minDiscountPct,
+      sort: filters.sort,
+      limit: 60,
+      offset: 0,
+    })
       .then((data) => {
         if (active) setRows(data);
       })
@@ -34,76 +115,96 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [search, onlyStock, minStores]);
+  }, [
+    debouncedSearch,
+    filters.onlyStock,
+    filters.excludePreorder,
+    filters.minStores,
+    filters.onlyDeals,
+    filters.minDiscountPct,
+    filters.sort,
+  ]);
+
+  const bundleSubtotalsByStore = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of bundleItems) {
+      const store = item.best_store_name || "Tienda";
+      const price = item.bestPriceNum ?? 0;
+      map.set(store, (map.get(store) ?? 0) + price);
+    }
+    return map;
+  }, [bundleItems]);
+
+  const enrichedDeals = useMemo(() => {
+    const list = rows.map((r) => enrichDealRow(r, filters.zone, bundleSubtotalsByStore));
+    if (!filters.onlyLocalPickup) return list;
+    return list.filter((d) => d.hasPickupInZone);
+  }, [rows, filters.zone, filters.onlyLocalPickup, bundleSubtotalsByStore]);
+
+  const selectedIds = useMemo(
+    () => new Set(bundleItems.map((item) => item.game_id)),
+    [bundleItems]
+  );
+
+  const toggleBundle = (deal: EnrichedDeal) => {
+    setBundleItems((prev) => {
+      const exists = prev.some((x) => x.game_id === deal.game_id);
+      if (exists) return prev.filter((x) => x.game_id !== deal.game_id);
+      return [...prev, deal];
+    });
+  };
+
+  const totalServerCount = rows[0]?.total_count ?? rows.length;
+  const activeZoneLogistics = getStoreLogistics(null, filters.zone);
 
   return (
-    <main style={{ maxWidth: 980, margin: "2rem auto", padding: "0 1rem", fontFamily: "system-ui" }}>
-      <h1>BoardGameRadar — Comparador</h1>
+    <main className="radar-shell">
+      <header className="radar-header">
+        <div>
+          <h1>BoardGameRadar</h1>
+          <p className="submeta">
+            Comparador multi-tienda · Envío gratis referencial:{" "}
+            {activeZoneLogistics.freeShippingFrom
+              ? `$${activeZoneLogistics.freeShippingFrom.toLocaleString("es-CL")}`
+              : "variable"}{" "}
+            · Base estimada: ${activeZoneLogistics.flatShippingEstimate.toLocaleString("es-CL")}
+          </p>
+        </div>
+      </header>
 
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Buscar juego..."
-          style={{ padding: 8, minWidth: 240 }}
-        />
-        <label>
-          <input
-            type="checkbox"
-            checked={onlyStock}
-            onChange={(e) => setOnlyStock(e.target.checked)}
-          />{" "}
-          Solo con stock
-        </label>
-        <label>
-          Mín. tiendas:{" "}
-          <select value={minStores} onChange={(e) => setMinStores(Number(e.target.value))}>
-            <option value={1}>1+</option>
-            <option value={2}>2+</option>
-            <option value={3}>3+</option>
-          </select>
-        </label>
-      </div>
+      <FilterToolbar
+        filters={filters}
+        totalCount={totalServerCount}
+        visibleCount={enrichedDeals.length}
+        onChange={setFilters}
+        onReset={() => setFilters(DEFAULT_FILTERS)}
+      />
 
-      {loading && <p>Cargando ofertas...</p>}
-      {error && <p style={{ color: "crimson" }}>Error: {error}</p>}
+      {loading && <p className="radar-status">Cargando ofertas...</p>}
+      {error && <p className="error-text">Error: {error}</p>}
 
       {!loading && !error && (
-        <table width="100%" cellPadding={8} style={{ borderCollapse: "collapse" }}>
-          <thead>
-            <tr style={{ borderBottom: "1px solid #ccc", textAlign: "left" }}>
-              <th>Juego</th>
-              <th>Mejor tienda</th>
-              <th>Precio</th>
-              <th>Mediana</th>
-              <th>vs Mediana</th>
-              <th>Tiendas</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.game_id} style={{ borderBottom: "1px solid #eee" }}>
-                <td>{r.title}</td>
-                <td>
-                  {r.best_product_url ? (
-                    <a href={r.best_product_url} target="_blank" rel="noreferrer">
-                      {r.best_store_name ?? "Ver"}
-                    </a>
-                  ) : (
-                    r.best_store_name ?? "-"
-                  )}
-                </td>
-                <td>{r.best_price != null ? clp.format(Number(r.best_price)) : "-"}</td>
-                <td>{r.median_price != null ? clp.format(Number(r.median_price)) : "-"}</td>
-                <td>{r.pct_below_median != null ? `${r.pct_below_median}%` : "-"}</td>
-                <td>
-                  {r.stock_stores_count}/{r.total_stores_count}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DealsTable
+          deals={enrichedDeals}
+          selectedIds={selectedIds}
+          onSelectGame={setSelectedDeal}
+          onToggleBundle={toggleBundle}
+        />
       )}
+
+      <GameOffersDrawer
+        deal={selectedDeal}
+        zone={filters.zone}
+        bundleSubtotalsByStore={bundleSubtotalsByStore}
+        onClose={() => setSelectedDeal(null)}
+      />
+
+      <BundleCartBar
+        items={bundleItems}
+        zone={filters.zone}
+        onRemove={(id) => setBundleItems((prev) => prev.filter((x) => x.game_id !== id))}
+        onClear={() => setBundleItems([])}
+      />
     </main>
   );
 }
