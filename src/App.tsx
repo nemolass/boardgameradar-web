@@ -21,7 +21,7 @@ import "./App.css";
 
 const DEFAULT_FILTERS: RadarFilters = {
   search: "",
-  zone: "vina_valpo",
+  zone: "all",
   onlyStock: true,
   excludePreorder: true,
   onlyDeals: false,
@@ -37,7 +37,10 @@ function readInitialFilters(): RadarFilters {
   const sortParam = params.get("sort");
 
   const zone: ZoneKey =
-    zoneParam === "vina_valpo" || zoneParam === "santiago" || zoneParam === "regiones"
+    zoneParam === "all" ||
+    zoneParam === "vina_valpo" ||
+    zoneParam === "santiago" ||
+    zoneParam === "regiones"
       ? zoneParam
       : DEFAULT_FILTERS.zone;
 
@@ -57,7 +60,7 @@ function readInitialFilters(): RadarFilters {
     onlyStock: params.get("stock") !== "0",
     excludePreorder: params.get("nopre") !== "0",
     onlyDeals: params.get("deals") === "1",
-    onlyLocalPickup: params.get("pickup") === "1",
+    onlyLocalPickup: zone === "all" ? false : params.get("pickup") === "1",
     minStores,
     minDiscountPct: null,
     sort,
@@ -71,7 +74,7 @@ function syncFiltersToUrl(filters: RadarFilters) {
   if (!filters.onlyStock) params.set("stock", "0");
   if (!filters.excludePreorder) params.set("nopre", "0");
   if (filters.onlyDeals) params.set("deals", "1");
-  if (filters.onlyLocalPickup) params.set("pickup", "1");
+  if (filters.onlyLocalPickup && filters.zone !== "all") params.set("pickup", "1");
   if (filters.minStores !== DEFAULT_FILTERS.minStores) params.set("minStores", String(filters.minStores));
   if (filters.sort !== DEFAULT_FILTERS.sort) params.set("sort", filters.sort);
 
@@ -96,9 +99,7 @@ export default function App() {
       .then((data) => {
         if (active) setStores(data);
       })
-      .catch(() => {
-        // Fallback silencioso a defaults de zona si falla el catálogo de tiendas
-      });
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -167,7 +168,7 @@ export default function App() {
     const list = rows.map((r) =>
       enrichDealRow(r, filters.zone, bundleSubtotalsByStore, logisticsIndex)
     );
-    if (!filters.onlyLocalPickup) return list;
+    if (!filters.onlyLocalPickup || filters.zone === "all") return list;
     return list.filter((d) => d.hasPickupInZone);
   }, [rows, filters.zone, filters.onlyLocalPickup, bundleSubtotalsByStore, logisticsIndex]);
 
@@ -191,9 +192,10 @@ export default function App() {
     <main className="radar-shell">
       <header className="radar-header">
         <div>
+          <span className="radar-kicker">Chile · Comparador de juegos de mesa</span>
           <h1>BoardGameRadar</h1>
           <p className="submeta">
-            Comparador multi-tienda · Envío gratis referencial:{" "}
+            Envío gratis referencial:{" "}
             {activeZoneLogistics.freeShippingFrom
               ? `$${activeZoneLogistics.freeShippingFrom.toLocaleString("es-CL")}`
               : "variable"}{" "}

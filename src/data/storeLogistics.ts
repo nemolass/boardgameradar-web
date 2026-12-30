@@ -1,6 +1,12 @@
 ﻿import type { StoreLogisticsInfo, StoreRow, ZoneKey } from "../types/radar";
 
 export const DEFAULT_LOGISTICS_BY_ZONE: Record<ZoneKey, StoreLogisticsInfo> = {
+  all: {
+    zone: "all",
+    pickupCities: [],
+    freeShippingFrom: 90000,
+    flatShippingEstimate: 4990,
+  },
   vina_valpo: {
     zone: "vina_valpo",
     pickupCities: [],
@@ -21,7 +27,6 @@ export const DEFAULT_LOGISTICS_BY_ZONE: Record<ZoneKey, StoreLogisticsInfo> = {
   },
 };
 
-// Overrides por hostname normalizado (sin www) a medida que confirmes retiro/despacho
 export const STORE_LOGISTICS_BY_HOST: Record<string, Partial<StoreLogisticsInfo>> = {
   // Ej: "gatoarcano.cl": { pickupCities: ["Viña del Mar"], freeShippingFrom: 85000, flatShippingEstimate: 3990 }
 };

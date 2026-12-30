@@ -8,6 +8,7 @@ import type {
 } from "../types/radar";
 
 const ZONE_KEYWORDS: Record<ZoneKey, string[]> = {
+  all: [],
   vina_valpo: ["vina", "viña", "valparaiso", "valparaíso"],
   santiago: ["santiago", "providencia", "las condes", "macul", "ñuñoa", "nunoa"],
   regiones: [],

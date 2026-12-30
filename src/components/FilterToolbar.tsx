@@ -9,6 +9,7 @@ interface FilterToolbarProps {
 }
 
 const ZONE_LABELS: Record<ZoneKey, string> = {
+  all: "Todas las zonas",
   vina_valpo: "Viña del Mar / Valpo",
   santiago: "Santiago",
   regiones: "Regiones",
@@ -22,6 +23,7 @@ export function FilterToolbar({
   onReset,
 }: FilterToolbarProps) {
   const patch = (partial: Partial<RadarFilters>) => onChange({ ...filters, ...partial });
+  const pickupDisabled = filters.zone === "all";
 
   return (
     <section className="radar-toolbar" aria-label="Filtros del comparador">
@@ -38,7 +40,13 @@ export function FilterToolbar({
           <span>Zona</span>
           <select
             value={filters.zone}
-            onChange={(e) => patch({ zone: e.target.value as ZoneKey })}
+            onChange={(e) => {
+              const nextZone = e.target.value as ZoneKey;
+              patch({
+                zone: nextZone,
+                onlyLocalPickup: nextZone === "all" ? false : filters.onlyLocalPickup,
+              });
+            }}
           >
             {(Object.keys(ZONE_LABELS) as ZoneKey[]).map((key) => (
               <option key={key} value={key}>
@@ -100,7 +108,9 @@ export function FilterToolbar({
         </button>
         <button
           type="button"
-          className={filters.onlyLocalPickup ? "chip chip--active" : "chip"}
+          disabled={pickupDisabled}
+          title={pickupDisabled ? "Selecciona una zona para filtrar retiro local" : undefined}
+          className={filters.onlyLocalPickup && !pickupDisabled ? "chip chip--active" : "chip"}
           onClick={() => patch({ onlyLocalPickup: !filters.onlyLocalPickup })}
         >
           Retiro en zona

@@ -1,5 +1,5 @@
 ﻿export type ComparatorSort = "deals" | "price_asc" | "price_desc" | "coverage" | "recent";
-export type ZoneKey = "vina_valpo" | "santiago" | "regiones";
+export type ZoneKey = "all" | "vina_valpo" | "santiago" | "regiones";
 
 export interface DealRow {
   game_id: string;
