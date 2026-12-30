@@ -3,10 +3,20 @@ import { BundleCartBar } from "./components/BundleCartBar";
 import { DealsTable } from "./components/DealsTable";
 import { FilterToolbar } from "./components/FilterToolbar";
 import { GameOffersDrawer } from "./components/GameOffersDrawer";
-import { getStoreLogistics } from "./data/storeLogistics";
+import {
+  buildStoreLogisticsIndex,
+  getStoreLogistics,
+} from "./data/storeLogistics";
 import { enrichDealRow } from "./lib/grouping";
-import { fetchComparatorDeals } from "./lib/queries";
-import type { ComparatorSort, DealRow, EnrichedDeal, RadarFilters, ZoneKey } from "./types/radar";
+import { fetchActiveStores, fetchComparatorDeals } from "./lib/queries";
+import type {
+  ComparatorSort,
+  DealRow,
+  EnrichedDeal,
+  RadarFilters,
+  StoreRow,
+  ZoneKey,
+} from "./types/radar";
 import "./App.css";
 
 const DEFAULT_FILTERS: RadarFilters = {
@@ -38,7 +48,8 @@ function readInitialFilters(): RadarFilters {
       : DEFAULT_FILTERS.sort;
 
   const minStoresRaw = Number(params.get("minStores"));
-  const minStores = Number.isFinite(minStoresRaw) && minStoresRaw >= 1 ? minStoresRaw : DEFAULT_FILTERS.minStores;
+  const minStores =
+    Number.isFinite(minStoresRaw) && minStoresRaw >= 1 ? minStoresRaw : DEFAULT_FILTERS.minStores;
 
   return {
     search: params.get("q") ?? DEFAULT_FILTERS.search,
@@ -73,10 +84,25 @@ export default function App() {
   const [filters, setFilters] = useState<RadarFilters>(readInitialFilters);
   const [debouncedSearch, setDebouncedSearch] = useState(filters.search);
   const [rows, setRows] = useState<DealRow[]>([]);
+  const [stores, setStores] = useState<StoreRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedDeal, setSelectedDeal] = useState<EnrichedDeal | null>(null);
   const [bundleItems, setBundleItems] = useState<EnrichedDeal[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    fetchActiveStores()
+      .then((data) => {
+        if (active) setStores(data);
+      })
+      .catch(() => {
+        // Fallback silencioso a defaults de zona si falla el catálogo de tiendas
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const t = window.setTimeout(() => setDebouncedSearch(filters.search), 250);
@@ -125,6 +151,8 @@ export default function App() {
     filters.sort,
   ]);
 
+  const logisticsIndex = useMemo(() => buildStoreLogisticsIndex(stores), [stores]);
+
   const bundleSubtotalsByStore = useMemo(() => {
     const map = new Map<string, number>();
     for (const item of bundleItems) {
@@ -136,10 +164,12 @@ export default function App() {
   }, [bundleItems]);
 
   const enrichedDeals = useMemo(() => {
-    const list = rows.map((r) => enrichDealRow(r, filters.zone, bundleSubtotalsByStore));
+    const list = rows.map((r) =>
+      enrichDealRow(r, filters.zone, bundleSubtotalsByStore, logisticsIndex)
+    );
     if (!filters.onlyLocalPickup) return list;
     return list.filter((d) => d.hasPickupInZone);
-  }, [rows, filters.zone, filters.onlyLocalPickup, bundleSubtotalsByStore]);
+  }, [rows, filters.zone, filters.onlyLocalPickup, bundleSubtotalsByStore, logisticsIndex]);
 
   const selectedIds = useMemo(
     () => new Set(bundleItems.map((item) => item.game_id)),
@@ -202,6 +232,7 @@ export default function App() {
       <BundleCartBar
         items={bundleItems}
         zone={filters.zone}
+        logisticsIndex={logisticsIndex}
         onRemove={(id) => setBundleItems((prev) => prev.filter((x) => x.game_id !== id))}
         onClear={() => setBundleItems([])}
       />

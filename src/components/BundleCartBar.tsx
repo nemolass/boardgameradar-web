@@ -1,9 +1,10 @@
 ﻿import type { EnrichedDeal, ZoneKey } from "../types/radar";
-import { getStoreLogistics } from "../data/storeLogistics";
+import { getStoreLogistics, type StoreLogisticsIndex } from "../data/storeLogistics";
 
 interface BundleCartBarProps {
   items: EnrichedDeal[];
   zone: ZoneKey;
+  logisticsIndex?: StoreLogisticsIndex;
   onRemove: (gameId: string) => void;
   onClear: () => void;
 }
@@ -14,7 +15,13 @@ const clp = new Intl.NumberFormat("es-CL", {
   maximumFractionDigits: 0,
 });
 
-export function BundleCartBar({ items, zone, onRemove, onClear }: BundleCartBarProps) {
+export function BundleCartBar({
+  items,
+  zone,
+  logisticsIndex,
+  onRemove,
+  onClear,
+}: BundleCartBarProps) {
   if (items.length === 0) return null;
 
   const byStore = new Map<string, { storeName: string; subtotal: number; count: number }>();
@@ -29,7 +36,7 @@ export function BundleCartBar({ items, zone, onRemove, onClear }: BundleCartBarP
 
   const rankedStores = Array.from(byStore.values())
     .map((entry) => {
-      const logistics = getStoreLogistics(entry.storeName, zone);
+      const logistics = getStoreLogistics(entry.storeName, zone, logisticsIndex);
       const freeShip =
         logistics.freeShippingFrom !== null && entry.subtotal >= logistics.freeShippingFrom;
       const shipping = freeShip ? 0 : logistics.flatShippingEstimate;

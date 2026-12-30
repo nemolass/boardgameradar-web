@@ -1,4 +1,4 @@
-﻿import { getStoreLogistics } from "../data/storeLogistics";
+﻿import { getStoreLogistics, type StoreLogisticsIndex } from "../data/storeLogistics";
 import type {
   DealRow,
   EnrichedDeal,
@@ -28,14 +28,15 @@ export function computeHoursSince(isoDate: string, nowMs = Date.now()): number {
 export function enrichDealRow(
   row: DealRow,
   zone: ZoneKey,
-  bundleSubtotalByStore?: Map<string, number>
+  bundleSubtotalByStore?: Map<string, number>,
+  logisticsIndex?: StoreLogisticsIndex
 ): EnrichedDeal {
   const bestPriceNum = toFiniteNumber(row.best_price);
   const medianPriceNum = toFiniteNumber(row.median_price);
   const allTimeLowNum = toFiniteNumber(row.all_time_low_price);
   const pctBelowMedianNum = toFiniteNumber(row.pct_below_median);
 
-  const logistics = getStoreLogistics(row.best_store_name, zone);
+  const logistics = getStoreLogistics(row.best_store_name, zone, logisticsIndex);
   const keywords = ZONE_KEYWORDS[zone];
   const hasPickupInZone =
     keywords.length > 0 &&
@@ -82,12 +83,13 @@ export function enrichOfferRow(
   zone: ZoneKey,
   staleThresholdHours = 36,
   nowMs = Date.now(),
-  bundleSubtotalForStore = 0
+  bundleSubtotalForStore = 0,
+  logisticsIndex?: StoreLogisticsIndex
 ): EnrichedOffer {
   const price = toFiniteNumber(row.current_price) ?? 0;
   const compareAtPrice = toFiniteNumber(row.compare_at_price);
   const discountVsLowPct = toFiniteNumber(row.discount_vs_low_pct);
-  const logistics = getStoreLogistics(row.stores.root_url, zone);
+  const logistics = getStoreLogistics(row.stores.root_url, zone, logisticsIndex, row.stores.id);
 
   const keywords = ZONE_KEYWORDS[zone];
   const hasPickupInZone =
@@ -126,5 +128,5 @@ export function enrichOfferRow(
     hasPickupInZone,
     estimatedShipping,
     estimatedTotal: price > 0 ? price + estimatedShipping : 0,
-    };
+  };
 }
