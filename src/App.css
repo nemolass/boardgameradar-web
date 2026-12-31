@@ -45,7 +45,6 @@ html,
 body {
   margin: 0;
   background: var(--bg-grad);
-  background-attachment: fixed;
   color: var(--text);
   font-family: "Inter", system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
   -webkit-text-size-adjust: 100%;
@@ -400,7 +399,7 @@ body {
 }
 
 .drawer-panel {
-  width: min(560px, 100vw);
+  width: min(560px, 100%);
   height: 100dvh;
   background: #111824;
   border-left: 1px solid var(--border);
@@ -605,7 +604,7 @@ body {
   }
 
   .drawer-panel {
-    width: 100vw;
+    width: 100%;
     border-left: none;
     border-radius: 0;
   }
@@ -622,4 +621,5 @@ body {
     text-align: left;
   }
 }
+
 
