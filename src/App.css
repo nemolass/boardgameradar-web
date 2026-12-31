@@ -1,4 +1,24 @@
-﻿:root {
+﻿#root {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+  border: 0;
+  display: block;
+}
+
+.radar-shell,
+.radar-toolbar,
+.radar-toolbar__row,
+.radar-cards,
+.radar-table-wrap {
+  min-width: 0;
+  max-width: 100%;
+}
+
+:root {
   color-scheme: dark;
   --bg: #0b0f17;
   --bg-grad: radial-gradient(1200px 540px at 15% -10%, rgba(245, 158, 11, 0.16), transparent 60%),
@@ -602,3 +622,4 @@ body {
     text-align: left;
   }
 }
+
