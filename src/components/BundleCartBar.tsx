@@ -1,4 +1,5 @@
-﻿import type { EnrichedDeal, ZoneKey } from "../types/radar";
+﻿import { useState } from "react";
+import type { EnrichedDeal, ZoneKey } from "../types/radar";
 import { getStoreLogistics, type StoreLogisticsIndex } from "../data/storeLogistics";
 
 interface BundleCartBarProps {
@@ -22,6 +23,8 @@ export function BundleCartBar({
   onRemove,
   onClear,
 }: BundleCartBarProps) {
+  const [expanded, setExpanded] = useState(false);
+
   if (items.length === 0) return null;
 
   const byStore = new Map<string, { storeName: string; subtotal: number; count: number }>();
@@ -48,29 +51,40 @@ export function BundleCartBar({
 
   return (
     <section className="bundle-bar" aria-label="Consolidación de carrito">
-      <div className="bundle-bar__items">
-        <strong>Lista ({items.length}):</strong>
-        {items.map((item) => (
-          <span key={item.game_id} className="bundle-pill">
-            {item.title}
-            <button type="button" onClick={() => onRemove(item.game_id)} aria-label="Quitar">
-              ×
-            </button>
-          </span>
-        ))}
-      </div>
       <div className="bundle-bar__summary">
         {bestStore && (
-          <span>
-            Mejor consolidación: <strong>{bestStore.storeName}</strong> ({bestStore.count}/
-            {items.length} juegos · Est. {clp.format(bestStore.total)}
+          <span className="bundle-bar__text">
+            Lista ({items.length}) · Mejor: <strong>{bestStore.storeName}</strong> (
+            {bestStore.count}/{items.length} · Est. {clp.format(bestStore.total)}
             {bestStore.freeShip ? " · Envío gratis" : ""})
           </span>
         )}
-        <button type="button" className="btn-sm" onClick={onClear}>
-          Vaciar
-        </button>
+        <div className="bundle-bar__controls">
+          <button
+            type="button"
+            className="btn-sm bundle-bar__toggle"
+            onClick={() => setExpanded((v) => !v)}
+          >
+            {expanded ? "Ocultar" : "Juegos"}
+          </button>
+          <button type="button" className="btn-sm" onClick={onClear}>
+            Vaciar
+          </button>
+        </div>
       </div>
+
+      {expanded && (
+        <div className="bundle-bar__items">
+          {items.map((item) => (
+            <span key={item.game_id} className="bundle-pill">
+              {item.title}
+              <button type="button" onClick={() => onRemove(item.game_id)} aria-label="Quitar">
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
