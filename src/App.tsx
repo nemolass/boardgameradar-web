@@ -1,14 +1,17 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import { BundleCartBar } from "./components/BundleCartBar";
+import { CatalogAccordionSection, type CatalogGameGroup } from "./components/CatalogAccordionSection";
 import { DealsTable } from "./components/DealsTable";
 import { FilterToolbar } from "./components/FilterToolbar";
 import { GameOffersDrawer } from "./components/GameOffersDrawer";
+import { WhatsHotSection } from "./components/WhatsHotSection";
 import {
   buildStoreLogisticsIndex,
   getStoreLogistics,
 } from "./data/storeLogistics";
 import { enrichDealRow } from "./lib/grouping";
 import { fetchActiveStores, fetchComparatorDeals } from "./lib/queries";
+import { buildHotDealItems, resolveStoreRegionLabel } from "./lib/sectionsAdapter";
 import type {
   ComparatorSort,
   DealRow,
@@ -18,6 +21,8 @@ import type {
   ZoneKey,
 } from "./types/radar";
 import "./App.css";
+
+type ActiveSection = "comparator" | "hot" | "catalog";
 
 const DEFAULT_FILTERS: RadarFilters = {
   search: "",
@@ -84,6 +89,7 @@ function syncFiltersToUrl(filters: RadarFilters) {
 }
 
 export default function App() {
+  const [activeSection, setActiveSection] = useState<ActiveSection>("comparator");
   const [filters, setFilters] = useState<RadarFilters>(readInitialFilters);
   const [debouncedSearch, setDebouncedSearch] = useState(filters.search);
   const [rows, setRows] = useState<DealRow[]>([]);
@@ -172,6 +178,50 @@ export default function App() {
     return list.filter((d) => d.hasPickupInZone);
   }, [rows, filters.zone, filters.onlyLocalPickup, bundleSubtotalsByStore, logisticsIndex]);
 
+  const hotDealItems = useMemo(
+    () => buildHotDealItems(enrichedDeals, filters.zone, logisticsIndex),
+    [enrichedDeals, filters.zone, logisticsIndex]
+  );
+
+  const catalogGroups = useMemo<CatalogGameGroup[]>(() => {
+    const byGame = new Map<string, CatalogGameGroup>();
+
+    for (const deal of enrichedDeals) {
+      const price = deal.bestPriceNum;
+      if (price === null || price <= 0) continue;
+
+      const raw = deal as unknown as Record<string, unknown>;
+      const title = String(raw.title ?? raw.game_title ?? deal.game_id);
+      const storeName = String(deal.best_store_name ?? "Tienda");
+      const productUrl = String(raw.best_product_url ?? raw.product_url ?? "#");
+      const region = resolveStoreRegionLabel(deal.bestLogistics, filters.zone);
+
+      const entry = {
+        storeName,
+        region,
+        price,
+        productUrl,
+        inStock: Boolean(raw.in_stock ?? true),
+      };
+
+      const existing = byGame.get(deal.game_id);
+      if (existing) {
+        const dup = existing.offers.some(
+          (o) => o.storeName === entry.storeName && o.productUrl === entry.productUrl
+        );
+        if (!dup) existing.offers.push(entry);
+      } else {
+        byGame.set(deal.game_id, {
+          gameKey: deal.game_id,
+          title,
+          offers: [entry],
+        });
+      }
+    }
+
+    return Array.from(byGame.values());
+  }, [enrichedDeals, filters.zone]);
+
   const selectedIds = useMemo(
     () => new Set(bundleItems.map((item) => item.game_id)),
     [bundleItems]
@@ -202,6 +252,33 @@ export default function App() {
             · Base estimada: ${activeZoneLogistics.flatShippingEstimate.toLocaleString("es-CL")}
           </p>
         </div>
+
+        <nav aria-label="Secciones" className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveSection("comparator")}
+            aria-pressed={activeSection === "comparator"}
+            className="rounded border px-3 py-1.5 text-sm font-medium"
+          >
+            Comparador
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveSection("hot")}
+            aria-pressed={activeSection === "hot"}
+            className="rounded border px-3 py-1.5 text-sm font-medium"
+          >
+            What&apos;s Hot ({hotDealItems.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveSection("catalog")}
+            aria-pressed={activeSection === "catalog"}
+            className="rounded border px-3 py-1.5 text-sm font-medium"
+          >
+            Listado completo ({catalogGroups.length})
+          </button>
+        </nav>
       </header>
 
       <FilterToolbar
@@ -215,13 +292,21 @@ export default function App() {
       {loading && <p className="radar-status">Cargando ofertas...</p>}
       {error && <p className="error-text">Error: {error}</p>}
 
-      {!loading && !error && (
+      {!loading && !error && activeSection === "comparator" && (
         <DealsTable
           deals={enrichedDeals}
           selectedIds={selectedIds}
           onSelectGame={setSelectedDeal}
           onToggleBundle={toggleBundle}
         />
+      )}
+
+      {!loading && !error && activeSection === "hot" && (
+        <WhatsHotSection items={hotDealItems} />
+      )}
+
+      {!loading && !error && activeSection === "catalog" && (
+        <CatalogAccordionSection games={catalogGroups} />
       )}
 
       <GameOffersDrawer
