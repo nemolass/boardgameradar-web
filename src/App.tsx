@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useRef, useState } from "react";
 import { BundleCartBar } from "./components/BundleCartBar";
 import { CatalogAccordionSection, type CatalogGameGroup } from "./components/CatalogAccordionSection";
 import { DealsTable } from "./components/DealsTable";
@@ -9,13 +9,14 @@ import {
   buildStoreLogisticsIndex,
   getStoreLogistics,
 } from "./data/storeLogistics";
-import { enrichDealRow } from "./lib/grouping";
-import { fetchActiveStores, fetchComparatorDeals } from "./lib/queries";
-import { buildHotDealItems, resolveStoreRegionLabel } from "./lib/sectionsAdapter";
+import { enrichDealRow, enrichOfferRow } from "./lib/grouping";
+import { fetchActiveStores, fetchComparatorDeals, fetchGameOffers } from "./lib/queries";
+import { buildCatalogGameGroups, buildHotDealItems } from "./lib/sectionsAdapter";
 import type {
   ComparatorSort,
   DealRow,
   EnrichedDeal,
+  EnrichedOffer,
   RadarFilters,
   StoreRow,
   ZoneKey,
@@ -99,6 +100,12 @@ export default function App() {
   const [selectedDeal, setSelectedDeal] = useState<EnrichedDeal | null>(null);
   const [bundleItems, setBundleItems] = useState<EnrichedDeal[]>([]);
 
+  // Caché de ofertas completas por game_id para el Listado completo
+  const [offersByGameId, setOffersByGameId] = useState<Record<string, EnrichedOffer[]>>({});
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const requestedGameIdsRef = useRef<Set<string>>(new Set());
+
   useEffect(() => {
     let active = true;
     fetchActiveStores()
@@ -178,49 +185,105 @@ export default function App() {
     return list.filter((d) => d.hasPickupInZone);
   }, [rows, filters.zone, filters.onlyLocalPickup, bundleSubtotalsByStore, logisticsIndex]);
 
+  // Cargar todas las ofertas de cada juego cuando se abre "Listado completo"
+  useEffect(() => {
+    if (activeSection !== "catalog" || enrichedDeals.length === 0) return;
+
+    const missingIds = enrichedDeals
+      .map((d) => d.game_id)
+      .filter((id) => Boolean(id) && !requestedGameIdsRef.current.has(id));
+
+    if (missingIds.length === 0) return;
+
+    missingIds.forEach((id) => requestedGameIdsRef.current.add(id));
+    let active = true;
+    setCatalogLoading(true);
+    setCatalogError(null);
+
+    Promise.all(
+      missingIds.map(async (gameId) => {
+        try {
+          const rawOffers = await fetchGameOffers(gameId);
+          const subtotal = bundleSubtotalsByStore.get(
+            enrichedDeals.find((d) => d.game_id === gameId)?.best_store_name || ""
+          ) ?? 0;
+          const enriched = rawOffers.map((o) =>
+            enrichOfferRow(o, filters.zone, 36, Date.now(), subtotal, logisticsIndex)
+          );
+          return [gameId, enriched] as const;
+        } catch {
+          return [gameId, [] as EnrichedOffer[]] as const;
+        }
+      })
+    )
+      .then((entries) => {
+        if (!active) return;
+        setOffersByGameId((prev) => {
+          const next = { ...prev };
+          for (const [gameId, list] of entries) {
+            next[gameId] = list;
+          }
+          return next;
+        });
+      })
+      .catch((err: Error) => {
+        if (active) setCatalogError(err.message);
+      })
+      .finally(() => {
+        if (active) setCatalogLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [activeSection, enrichedDeals, filters.zone, logisticsIndex, bundleSubtotalsByStore]);
+
   const hotDealItems = useMemo(
     () => buildHotDealItems(enrichedDeals, filters.zone, logisticsIndex),
     [enrichedDeals, filters.zone, logisticsIndex]
   );
 
   const catalogGroups = useMemo<CatalogGameGroup[]>(() => {
-    const byGame = new Map<string, CatalogGameGroup>();
+    const titleByGameId = new Map<string, string>();
+    const allOffers: EnrichedOffer[] = [];
 
     for (const deal of enrichedDeals) {
-      const price = deal.bestPriceNum;
-      if (price === null || price <= 0) continue;
-
       const raw = deal as unknown as Record<string, unknown>;
       const title = String(raw.title ?? raw.game_title ?? deal.game_id);
-      const storeName = String(deal.best_store_name ?? "Tienda");
-      const productUrl = String(raw.best_product_url ?? raw.product_url ?? "#");
-      const region = resolveStoreRegionLabel(deal.bestLogistics, filters.zone);
+      titleByGameId.set(deal.game_id, title);
 
-      const entry = {
-        storeName,
-        region,
-        price,
-        productUrl,
-        inStock: Boolean(raw.in_stock ?? true),
-      };
-
-      const existing = byGame.get(deal.game_id);
-      if (existing) {
-        const dup = existing.offers.some(
-          (o) => o.storeName === entry.storeName && o.productUrl === entry.productUrl
-        );
-        if (!dup) existing.offers.push(entry);
-      } else {
-        byGame.set(deal.game_id, {
-          gameKey: deal.game_id,
-          title,
-          offers: [entry],
+      const loaded = offersByGameId[deal.game_id];
+      if (loaded && loaded.length > 0) {
+        allOffers.push(...loaded);
+      } else if (deal.bestPriceNum && deal.bestPriceNum > 0) {
+        // Fallback temporal mientras termina de cargar ese game_id
+        allOffers.push({
+          id: `fallback-${deal.game_id}`,
+          game_id: deal.game_id,
+          store_id: "",
+          store_name: deal.best_store_name ?? "Tienda",
+          root_url: "",
+          product_url: String(raw.best_product_url ?? raw.product_url ?? "#"),
+          price: deal.bestPriceNum,
+          compareAtPrice: null,
+          in_stock: Boolean(raw.in_stock ?? true),
+          is_preorder: false,
+          is_listed_sale: false,
+          discountVsLowPct: deal.pctBelowMedianNum,
+          deal_tier: "none",
+          last_scraped_at: "",
+          staleHours: 0,
+          isStale: false,
+          logistics: deal.bestLogistics,
+          hasPickupInZone: deal.hasPickupInZone,
+          estimatedShipping: deal.estimatedShipping,
+          estimatedTotal: deal.estimatedTotal ?? deal.bestPriceNum,
         });
       }
     }
 
-    return Array.from(byGame.values());
-  }, [enrichedDeals, filters.zone]);
+    return buildCatalogGameGroups(allOffers, titleByGameId, filters.zone, logisticsIndex);
+  }, [enrichedDeals, offersByGameId, filters.zone, logisticsIndex]);
 
   const selectedIds = useMemo(
     () => new Set(bundleItems.map((item) => item.game_id)),
@@ -306,7 +369,13 @@ export default function App() {
       )}
 
       {!loading && !error && activeSection === "catalog" && (
-        <CatalogAccordionSection games={catalogGroups} />
+        <>
+          {catalogLoading && (
+            <p className="radar-status">Cargando tiendas por juego...</p>
+          )}
+          {catalogError && <p className="error-text">Error: {catalogError}</p>}
+          <CatalogAccordionSection games={catalogGroups} />
+        </>
       )}
 
       <GameOffersDrawer
