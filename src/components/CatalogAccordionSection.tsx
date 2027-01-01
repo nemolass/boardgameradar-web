@@ -206,7 +206,59 @@ export function CatalogAccordionSection({
                     ) : validOffers.length === 0 ? (
                       <p className="text-sm opacity-70">No hay tiendas con precio válido.</p>
                     ) : (
-                      <div className="overflow-x-auto">
+                      <>
+                      <div className="space-y-2 sm:hidden">
+                        {validOffers.map((offer, idx) => {
+                          const isBest = idx === 0;
+                          const inStock = offer.inStock !== false;
+                          return (
+                            <div
+                              key={`m-${game.gameKey}-${offer.storeName}-${idx}`}
+                              className={`rounded-lg border p-3 text-sm ${
+                                isBest ? "border-emerald-600/40 bg-emerald-500/[0.06]" : "bg-white/60"
+                              }`}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div>
+                                  <p className="font-medium">{offer.storeName}</p>
+                                  <p className="text-xs opacity-75">{offer.region || "Sin especificar"}</p>
+                                </div>
+                                <span className="font-semibold tabular-nums">
+                                  ${Math.round(offer.price).toLocaleString("es-CL")}
+                                </span>
+                              </div>
+                              <div className="mt-2 flex items-center justify-between text-xs">
+                                <div className="flex items-center gap-1.5">
+                                  <span
+                                    className={`rounded px-1.5 py-0.5 font-medium ${
+                                      inStock
+                                        ? "bg-emerald-500/10 text-emerald-800"
+                                        : "bg-amber-500/15 text-amber-900"
+                                    }`}
+                                  >
+                                    {inStock ? "Stock" : "Sin stock"}
+                                  </span>
+                                  {isBest && (
+                                    <span className="rounded bg-emerald-600/15 px-1.5 py-0.5 font-semibold text-emerald-800">
+                                      Mejor precio
+                                    </span>
+                                  )}
+                                </div>
+                                <a
+                                  href={offer.productUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="font-semibold underline"
+                                >
+                                  Ver tienda ↗
+                                </a>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <div className="hidden overflow-x-auto sm:block">
                         <table className="w-full text-left text-sm">
                           <thead>
                             <tr className="border-b text-xs opacity-70">
@@ -267,6 +319,7 @@ export function CatalogAccordionSection({
                           </tbody>
                         </table>
                       </div>
+                      </>
                     )}
                   </div>
                 )}
@@ -278,3 +331,4 @@ export function CatalogAccordionSection({
     </section>
   );
 }
+

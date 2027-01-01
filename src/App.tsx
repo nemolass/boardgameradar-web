@@ -73,6 +73,26 @@ function readInitialFilters(): RadarFilters {
   };
 }
 
+function readInitialTab(): ActiveSection {
+  const tab = new URLSearchParams(window.location.search).get("tab");
+  if (tab === "hot" || tab === "catalog" || tab === "comparator") return tab;
+  return "comparator";
+}
+
+function syncTabToUrl(tab: ActiveSection) {
+  const params = new URLSearchParams(window.location.search);
+  if (tab === "comparator") {
+    params.delete("tab");
+  } else {
+    params.set("tab", tab);
+  }
+  const currentTab = new URLSearchParams(window.location.search).get("tab");
+  if (currentTab === "hot" || currentTab === "catalog") params.set("tab", currentTab);
+  const qs = params.toString();
+  const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+  window.history.replaceState(null, "", nextUrl);
+}
+
 function syncFiltersToUrl(filters: RadarFilters) {
   const params = new URLSearchParams();
   if (filters.search.trim()) params.set("q", filters.search.trim());
@@ -84,13 +104,15 @@ function syncFiltersToUrl(filters: RadarFilters) {
   if (filters.minStores !== DEFAULT_FILTERS.minStores) params.set("minStores", String(filters.minStores));
   if (filters.sort !== DEFAULT_FILTERS.sort) params.set("sort", filters.sort);
 
+  const currentTab = new URLSearchParams(window.location.search).get("tab");
+  if (currentTab === "hot" || currentTab === "catalog") params.set("tab", currentTab);
   const qs = params.toString();
   const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
   window.history.replaceState(null, "", nextUrl);
 }
 
 export default function App() {
-  const [activeSection, setActiveSection] = useState<ActiveSection>("comparator");
+  const [activeSection, setActiveSection] = useState<ActiveSection>(readInitialTab);
   const [filters, setFilters] = useState<RadarFilters>(readInitialFilters);
   const [debouncedSearch, setDebouncedSearch] = useState(filters.search);
   const [rows, setRows] = useState<DealRow[]>([]);
@@ -129,6 +151,10 @@ export default function App() {
   }, [filters]);
 
   useEffect(() => {
+    syncTabToUrl(activeSection);
+  }, [activeSection]);
+
+  useEffect(() => {
     let active = true;
     setLoading(true);
     setError(null);
@@ -165,6 +191,11 @@ export default function App() {
     filters.minDiscountPct,
     filters.sort,
   ]);
+
+  useEffect(() => {
+    requestedGameIdsRef.current.clear();
+    setOffersByGameId({});
+  }, [filters.zone]);
 
   const logisticsIndex = useMemo(() => buildStoreLogisticsIndex(stores), [stores]);
 
@@ -379,6 +410,20 @@ export default function App() {
 
       {!loading && !error && activeSection === "catalog" && (
         <>
+          {filters.minStores > 1 && (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs">
+              <span>
+                Filtro global activo: <strong>{filters.minStores}+ tiendas</strong> (pueden ocultarse juegos con 1 sola tienda).
+              </span>
+              <button
+                type="button"
+                onClick={() => setFilters((prev) => ({ ...prev, minStores: 1 }))}
+                className="rounded border px-2 py-1 font-semibold hover:bg-black/5"
+              >
+                Incluir 1+ tienda
+              </button>
+            </div>
+          )}
           {catalogLoading && (
             <p className="radar-status">Cargando tiendas por juego...</p>
           )}
@@ -404,4 +449,5 @@ export default function App() {
     </main>
   );
 }
+
 
