@@ -342,7 +342,7 @@ export default function App() {
   const activeZoneLogistics = getStoreLogistics(null, filters.zone);
 
   return (
-    <main className="radar-shell">
+    <main className="radar-shell pb-24">
       <header className="radar-header">
         <div>
           <span className="radar-kicker">Chile · Comparador de juegos de mesa</span>
@@ -356,7 +356,7 @@ export default function App() {
           </p>
         </div>
 
-        <nav aria-label="Secciones" className="flex flex-wrap gap-2">
+        <nav aria-label="Secciones" className="flex items-center gap-1 overflow-x-auto whitespace-nowrap rounded-md bg-neutral-100 p-1">
           <button
             type="button"
             onClick={() => setActiveSection("comparator")}
@@ -393,7 +393,23 @@ export default function App() {
       />
 
       {loading && <p className="radar-status">Cargando ofertas...</p>}
-      {error && <p className="error-text">Error: {error}</p>}
+            {error && (
+        <div
+          role="alert"
+          className="my-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-neutral-200/80 bg-neutral-50 px-4 py-3 text-sm"
+        >
+          <p className="text-neutral-700">
+            No pudimos actualizar los precios ahora. Revisa tu conexión o reintenta.
+          </p>
+          <button
+            type="button"
+            onClick={() => setFilters((prev) => ({ ...prev }))}
+            className="h-9 rounded-md bg-neutral-900 px-3.5 text-xs font-medium text-white hover:bg-neutral-800 focus-visible:ring-2 focus-visible:ring-neutral-900"
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
 
       {!loading && !error && activeSection === "comparator" && (
         <DealsTable
@@ -413,14 +429,14 @@ export default function App() {
           {filters.minStores > 1 && (
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs">
               <span>
-                Filtro global activo: <strong>{filters.minStores}+ tiendas</strong> (pueden ocultarse juegos con 1 sola tienda).
+                Mostrando juegos en {filters.minStores}+ tiendas.
               </span>
               <button
                 type="button"
                 onClick={() => setFilters((prev) => ({ ...prev, minStores: 1 }))}
                 className="rounded border px-2 py-1 font-semibold hover:bg-black/5"
               >
-                Incluir 1+ tienda
+                Mostrar todas las tiendas
               </button>
             </div>
           )}
@@ -449,5 +465,6 @@ export default function App() {
     </main>
   );
 }
+
 
 

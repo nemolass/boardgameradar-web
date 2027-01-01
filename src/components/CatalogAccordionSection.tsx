@@ -75,17 +75,18 @@ export function CatalogAccordionSection({
   };
 
   const collapseAll = () => setOpenKeys({});
+  const allVisibleOpen =
+    sortedGames.length > 0 && sortedGames.every((g) => Boolean(openKeys[g.gameKey]));
 
   return (
     <section aria-labelledby="catalog-heading" className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-col gap-3 border-b border-neutral-200/80 pb-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h2 id="catalog-heading" className="text-xl font-semibold">
-            Listado completo de juegos
+          <h2 id="catalog-heading" className="text-lg font-semibold tracking-tight text-neutral-900">
+            Catálogo alfabético
           </h2>
-          <p className="text-sm opacity-75">
-            Orden alfabético (<span className="tabular-nums">{sortedGames.length}</span> juegos).
-            Despliega cada fila para ver tiendas, precios, región y compra.
+          <p className="text-sm text-neutral-500 tabular-nums">
+            {sortedGames.length} títulos · Despliega para comparar tiendas y regiones.
           </p>
         </div>
 
@@ -94,33 +95,34 @@ export function CatalogAccordionSection({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar juego..."
-            className="rounded-lg border px-3 py-1.5 text-sm"
+            placeholder="Filtrar por título..."
+            aria-label="Filtrar catálogo por título"
+            className="h-9 w-full rounded-md border border-neutral-200/90 bg-white px-3 text-sm text-neutral-900 focus-visible:ring-2 focus-visible:ring-neutral-900 sm:w-56"
           />
-          <button
-            type="button"
-            onClick={expandVisible}
-            className="rounded-lg border px-2.5 py-1.5 text-xs font-medium hover:bg-black/5"
-          >
-            Expandir visibles
-          </button>
-          <button
-            type="button"
-            onClick={collapseAll}
-            className="rounded-lg border px-2.5 py-1.5 text-xs font-medium hover:bg-black/5"
-          >
-            Colapsar todo
-          </button>
+          {sortedGames.length > 0 && (
+            <button
+              type="button"
+              onClick={allVisibleOpen ? collapseAll : expandVisible}
+              className="h-9 rounded-md border border-neutral-200/90 bg-white px-3 text-xs font-medium text-neutral-700 hover:bg-neutral-50 focus-visible:ring-2 focus-visible:ring-neutral-900"
+            >
+              {allVisibleOpen ? "Colapsar todo" : "Expandir visibles"}
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1" role="navigation" aria-label="Índice alfabético">
+      <nav
+        aria-label="Índice alfabético"
+        className="flex items-center gap-1 overflow-x-auto whitespace-nowrap pb-1"
+      >
         <button
           type="button"
           onClick={() => setActiveLetter(null)}
           aria-pressed={activeLetter === null}
-          className={`rounded px-2 py-1 text-xs font-semibold ${
-            activeLetter === null ? "bg-black text-white" : "border hover:bg-black/5"
+          className={`h-8 shrink-0 rounded-md px-2.5 text-xs font-medium transition focus-visible:ring-2 focus-visible:ring-neutral-900 ${
+            activeLetter === null
+              ? "bg-neutral-900 text-white"
+              : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
           }`}
         >
           Todo
@@ -135,38 +137,38 @@ export function CatalogAccordionSection({
               disabled={!enabled}
               onClick={() => setActiveLetter(active ? null : letter)}
               aria-pressed={active}
-              className={`rounded px-2 py-1 text-xs font-medium ${
+              className={`h-8 w-8 shrink-0 rounded-md text-xs font-medium transition focus-visible:ring-2 focus-visible:ring-neutral-900 ${
                 active
-                  ? "bg-black text-white"
+                  ? "bg-neutral-900 text-white"
                   : enabled
-                    ? "border hover:bg-black/5"
-                    : "border opacity-35 cursor-not-allowed"
+                    ? "text-neutral-700 hover:bg-neutral-100"
+                    : "cursor-not-allowed text-neutral-300"
               }`}
             >
               {letter}
             </button>
           );
         })}
-      </div>
+      </nav>
 
       {sortedGames.length === 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed p-5 text-sm">
-          <span>No hay juegos que coincidan con la búsqueda o letra seleccionada.</span>
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-neutral-200/80 bg-neutral-50 p-5 text-sm">
+          <span className="text-neutral-700">Ningún juego coincide con esa búsqueda o letra.</span>
           <button
             type="button"
             onClick={() => {
               setQuery("");
               setActiveLetter(null);
             }}
-            className="rounded border px-3 py-1.5 text-xs font-semibold hover:bg-black/5"
+            className="h-9 rounded-md bg-neutral-900 px-3.5 text-xs font-medium text-white hover:bg-neutral-800 focus-visible:ring-2 focus-visible:ring-neutral-900"
           >
-            Limpiar filtro
+            Mostrar todo el catálogo
           </button>
         </div>
       ) : (
-        <div className="divide-y rounded-xl border">
+        <div className="divide-y divide-neutral-200/80 rounded-md border border-neutral-200/80 bg-white">
           {sortedGames.map((game) => {
-            const isOpen = !!openKeys[game.gameKey];
+            const isOpen = Boolean(openKeys[game.gameKey]);
             const isLoadingOffers = Boolean(loadingGameIds?.has(game.gameKey));
             const validOffers = [...game.offers]
               .filter((o) => o.price > 0)
@@ -180,145 +182,124 @@ export function CatalogAccordionSection({
                   type="button"
                   onClick={() => toggle(game.gameKey)}
                   aria-expanded={isOpen}
-                  className="flex w-full items-center justify-between gap-4 px-4 py-3 text-left transition hover:bg-black/5 focus-visible:outline focus-visible:outline-2"
+                  className="flex w-full items-center justify-between gap-4 px-4 py-3.5 text-left transition hover:bg-neutral-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-900"
                 >
                   <div className="min-w-0">
-                    <span className="font-medium">{game.title}</span>
-                    <span className="ml-2 text-xs opacity-65 tabular-nums">
+                    <p className="truncate font-medium text-neutral-900">{game.title}</p>
+                    <p className="text-xs text-neutral-500 tabular-nums">
                       {validOffers.length} {validOffers.length === 1 ? "tienda" : "tiendas"} ·{" "}
                       {stockCount} en stock
-                    </span>
+                    </p>
                   </div>
-                  <span className="shrink-0 text-sm font-semibold tabular-nums">
+                  <span className="shrink-0 text-sm font-semibold tabular-nums text-neutral-900">
                     {minPrice !== null
                       ? `Desde $${Math.round(minPrice).toLocaleString("es-CL")}`
-                      : "Sin precio activo"}
+                      : "Sin precio"}
                   </span>
                 </button>
 
                 {isOpen && (
-                  <div className="bg-black/[0.02] px-4 pb-4 pt-2">
+                  <div className="border-t border-neutral-200/70 bg-neutral-50/70 px-4 py-3">
                     {isLoadingOffers && validOffers.length <= 1 ? (
-                      <div className="space-y-2 py-2">
-                        <div className="h-7 animate-pulse rounded bg-black/10" />
-                        <div className="h-7 animate-pulse rounded bg-black/10" />
+                      <div className="space-y-2 py-1">
+                        <div className="h-8 animate-pulse rounded-md bg-neutral-200/80" />
+                        <div className="h-8 animate-pulse rounded-md bg-neutral-200/80" />
                       </div>
                     ) : validOffers.length === 0 ? (
-                      <p className="text-sm opacity-70">No hay tiendas con precio válido.</p>
+                      <p className="py-2 text-sm text-neutral-500">
+                        Sin publicaciones vigentes en este momento.
+                      </p>
                     ) : (
                       <>
-                      <div className="space-y-2 sm:hidden">
-                        {validOffers.map((offer, idx) => {
-                          const isBest = idx === 0;
-                          const inStock = offer.inStock !== false;
-                          return (
-                            <div
-                              key={`m-${game.gameKey}-${offer.storeName}-${idx}`}
-                              className={`rounded-lg border p-3 text-sm ${
-                                isBest ? "border-emerald-600/40 bg-emerald-500/[0.06]" : "bg-white/60"
-                              }`}
-                            >
-                              <div className="flex items-start justify-between gap-2">
-                                <div>
-                                  <p className="font-medium">{offer.storeName}</p>
-                                  <p className="text-xs opacity-75">{offer.region || "Sin especificar"}</p>
-                                </div>
-                                <span className="font-semibold tabular-nums">
-                                  ${Math.round(offer.price).toLocaleString("es-CL")}
-                                </span>
-                              </div>
-                              <div className="mt-2 flex items-center justify-between text-xs">
-                                <div className="flex items-center gap-1.5">
-                                  <span
-                                    className={`rounded px-1.5 py-0.5 font-medium ${
-                                      inStock
-                                        ? "bg-emerald-500/10 text-emerald-800"
-                                        : "bg-amber-500/15 text-amber-900"
-                                    }`}
-                                  >
-                                    {inStock ? "Stock" : "Sin stock"}
-                                  </span>
-                                  {isBest && (
-                                    <span className="rounded bg-emerald-600/15 px-1.5 py-0.5 font-semibold text-emerald-800">
-                                      Mejor precio
-                                    </span>
-                                  )}
-                                </div>
-                                <a
-                                  href={offer.productUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="font-semibold underline"
-                                >
-                                  Ver tienda ↗
-                                </a>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      <div className="hidden overflow-x-auto sm:block">
-                        <table className="w-full text-left text-sm">
-                          <thead>
-                            <tr className="border-b text-xs opacity-70">
-                              <th className="py-2 pr-4">Tienda</th>
-                              <th className="py-2 pr-4">Región</th>
-                              <th className="py-2 pr-4">Estado</th>
-                              <th className="py-2 pr-4">Precio</th>
-                              <th className="py-2 text-right">Compra</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y">
-                            {validOffers.map((offer, idx) => {
-                              const isBest = idx === 0;
-                              const inStock = offer.inStock !== false;
-                              return (
-                                <tr
-                                  key={`${game.gameKey}-${offer.storeName}-${idx}`}
-                                  className={isBest ? "bg-emerald-500/[0.06]" : undefined}
-                                >
-                                  <td className="py-2.5 pr-4 font-medium">
-                                    {offer.storeName}
-                                    {isBest && (
-                                      <span className="ml-2 rounded bg-emerald-600/15 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-800">
-                                        Mejor precio
-                                      </span>
-                                    )}
-                                  </td>
-                                  <td className="py-2.5 pr-4 text-xs opacity-80">
-                                    {offer.region || "Sin especificar"}
-                                  </td>
-                                  <td className="py-2.5 pr-4 text-xs">
-                                    <span
-                                      className={`rounded px-1.5 py-0.5 font-medium ${
-                                        inStock
-                                          ? "bg-emerald-500/10 text-emerald-800"
-                                          : "bg-amber-500/15 text-amber-900"
-                                      }`}
-                                    >
+                        <div className="space-y-2 sm:hidden">
+                          {validOffers.map((offer, idx) => {
+                            const isBest = idx === 0;
+                            const inStock = offer.inStock !== false;
+                            return (
+                              <div
+                                key={`m-${game.gameKey}-${offer.storeName}-${idx}`}
+                                className={`rounded-md border border-neutral-200/80 bg-white p-3 text-sm ${
+                                  isBest ? "border-l-2 border-l-emerald-700" : ""
+                                }`}
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <p className="truncate font-medium text-neutral-900">
+                                      {offer.storeName}
+                                    </p>
+                                    <p className="text-xs text-neutral-500">
+                                      {offer.region || "Sin región"} ·{" "}
                                       {inStock ? "Stock" : "Sin stock"}
-                                    </span>
-                                  </td>
-                                  <td className="py-2.5 pr-4 font-semibold tabular-nums">
+                                      {isBest ? " · Mejor precio" : ""}
+                                    </p>
+                                  </div>
+                                  <span className="shrink-0 font-semibold tabular-nums text-neutral-900">
                                     ${Math.round(offer.price).toLocaleString("es-CL")}
-                                  </td>
-                                  <td className="py-2.5 text-right">
-                                    <a
-                                      href={offer.productUrl}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="font-medium underline hover:opacity-75"
-                                    >
-                                      Ir ↗
-                                    </a>
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
+                                  </span>
+                                </div>
+                                <div className="mt-2.5 flex justify-end">
+                                  <a
+                                    href={offer.productUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-xs font-medium text-neutral-900 underline underline-offset-4 hover:text-neutral-600"
+                                  >
+                                    Ir a la tienda
+                                  </a>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        <div className="hidden overflow-x-auto sm:block">
+                          <table className="w-full text-left text-sm">
+                            <thead>
+                              <tr className="border-b border-neutral-200/80 text-xs font-medium text-neutral-500">
+                                <th className="py-2 pr-4">Tienda</th>
+                                <th className="py-2 pr-4">Región</th>
+                                <th className="py-2 pr-4">Estado</th>
+                                <th className="py-2 pr-4 text-right">Precio</th>
+                                <th className="py-2 text-right">Enlace</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-neutral-200/60">
+                              {validOffers.map((offer, idx) => {
+                                const isBest = idx === 0;
+                                const inStock = offer.inStock !== false;
+                                return (
+                                  <tr
+                                    key={`${game.gameKey}-${offer.storeName}-${idx}`}
+                                    className={isBest ? "border-l-2 border-l-emerald-700" : ""}
+                                  >
+                                    <td className="py-2.5 pr-4 font-medium text-neutral-900">
+                                      {offer.storeName}
+                                    </td>
+                                    <td className="py-2.5 pr-4 text-xs text-neutral-500">
+                                      {offer.region || "Sin región"}
+                                    </td>
+                                    <td className="py-2.5 pr-4 text-xs text-neutral-600">
+                                      {inStock ? "En stock" : "Sin stock"}
+                                    </td>
+                                    <td className="py-2.5 pr-4 text-right font-semibold tabular-nums text-neutral-900">
+                                      ${Math.round(offer.price).toLocaleString("es-CL")}
+                                    </td>
+                                    <td className="py-2.5 text-right">
+                                      <a
+                                        href={offer.productUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-xs font-medium text-neutral-900 underline underline-offset-4 hover:text-neutral-600"
+                                      >
+                                        Ir a la tienda
+                                      </a>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
                       </>
                     )}
                   </div>
@@ -331,4 +312,3 @@ export function CatalogAccordionSection({
     </section>
   );
 }
-
