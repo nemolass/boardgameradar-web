@@ -623,3 +623,81 @@ body {
 }
 
 
+
+/* Tokens UX unificados sobre tema oscuro existente */
+:root {
+  --bgr-surface: var(--panel);
+  --bgr-surface-subtle: var(--panel-2);
+  --bgr-border: var(--border);
+  --bgr-text: var(--text);
+  --bgr-text-muted: var(--muted);
+  --bgr-accent: var(--accent);
+  --bgr-savings: var(--ok);
+  --bgr-radius: 10px;
+  --bgr-control-h: 36px;
+}
+
+.radar-shell :is(a, button, select, input):focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+/* Integración de superficies claras de Tailwind con el panel oscuro */
+.radar-shell .bg-white {
+  background-color: var(--panel) !important;
+}
+
+.radar-shell .bg-neutral-50,
+.radar-shell .bg-neutral-50\/70 {
+  background-color: var(--panel-2) !important;
+}
+
+.radar-shell .bg-neutral-100 {
+  background-color: var(--panel-2) !important;
+}
+
+.radar-shell .bg-neutral-900 {
+  background-color: var(--accent) !important;
+  color: #0b0f17 !important;
+}
+
+.radar-shell .bg-neutral-900:hover {
+  background-color: #fbbf24 !important;
+}
+
+.radar-shell .text-neutral-900 {
+  color: var(--text) !important;
+}
+
+.radar-shell .text-neutral-700,
+.radar-shell .text-neutral-600 {
+  color: #cbd5e1 !important;
+}
+
+.radar-shell .text-neutral-500,
+.radar-shell .text-neutral-400 {
+  color: var(--muted) !important;
+}
+
+.radar-shell .border-neutral-200\/80,
+.radar-shell .border-neutral-200\/90,
+.radar-shell .divide-neutral-200\/80 > :not([hidden]) ~ :not([hidden]),
+.radar-shell .divide-neutral-200\/60 > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--border) !important;
+}
+
+.radar-shell .text-emerald-700 {
+  color: var(--ok) !important;
+}
+
+.radar-shell .border-l-emerald-700 {
+  border-left-color: var(--ok) !important;
+}
+
+@media (max-width: 639px) {
+  .radar-shell .radar-header nav {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}

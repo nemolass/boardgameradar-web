@@ -28,7 +28,31 @@ export const DEFAULT_LOGISTICS_BY_ZONE: Record<ZoneKey, StoreLogisticsInfo> = {
 };
 
 export const STORE_LOGISTICS_BY_HOST: Record<string, Partial<StoreLogisticsInfo>> = {
-  // Ej: "gatoarcano.cl": { pickupCities: ["Viña del Mar"], freeShippingFrom: 85000, flatShippingEstimate: 3990 }
+  // Valparaíso / Viña del Mar
+  "gatoarcano.cl": { zone: "vina_valpo", pickupCities: ["Viña del Mar", "Valparaíso"] },
+  "comunidadarquera.cl": { zone: "vina_valpo", pickupCities: ["Viña del Mar"] },
+
+  // Región Metropolitana (Santiago)
+  "devir.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "drjuegos.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "enroque.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "magic4ever.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "ludi.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "weplay.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "mirax.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "bovedadelmago.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "flexogames.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "magicsur.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "playcenter.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "jugones.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "vortexjuegos.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "top8.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "tertulia.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+
+  // Regiones
+  "araucaniajuegos.cl": { zone: "regiones", pickupCities: ["Temuco"] },
+  "revaruk.cl": { zone: "regiones", pickupCities: ["Concepción"] },
+  "aukinko.cl": { zone: "regiones", pickupCities: ["Valdivia"] },
 };
 
 export interface StoreLogisticsIndex {
@@ -115,3 +139,4 @@ export function getStoreLogistics(
     notes: override.notes,
   };
 }
+
