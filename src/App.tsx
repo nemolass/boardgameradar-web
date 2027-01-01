@@ -103,6 +103,7 @@ export default function App() {
   // Caché de ofertas completas por game_id para el Listado completo
   const [offersByGameId, setOffersByGameId] = useState<Record<string, EnrichedOffer[]>>({});
   const [catalogLoading, setCatalogLoading] = useState(false);
+  const [loadingGameIds, setLoadingGameIds] = useState<Set<string>>(() => new Set());
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const requestedGameIdsRef = useRef<Set<string>>(new Set());
 
@@ -196,6 +197,7 @@ export default function App() {
     if (missingIds.length === 0) return;
 
     missingIds.forEach((id) => requestedGameIdsRef.current.add(id));
+    setLoadingGameIds((prev) => new Set([...prev, ...missingIds]));
     let active = true;
     setCatalogLoading(true);
     setCatalogError(null);
@@ -230,7 +232,14 @@ export default function App() {
         if (active) setCatalogError(err.message);
       })
       .finally(() => {
-        if (active) setCatalogLoading(false);
+        if (active) {
+          setCatalogLoading(false);
+          setLoadingGameIds((prev) => {
+            const next = new Set(prev);
+            missingIds.forEach((id) => next.delete(id));
+            return next;
+          });
+        }
       });
 
     return () => {
@@ -374,7 +383,7 @@ export default function App() {
             <p className="radar-status">Cargando tiendas por juego...</p>
           )}
           {catalogError && <p className="error-text">Error: {catalogError}</p>}
-          <CatalogAccordionSection games={catalogGroups} />
+          <CatalogAccordionSection games={catalogGroups} loadingGameIds={loadingGameIds} />
         </>
       )}
 
@@ -395,3 +404,4 @@ export default function App() {
     </main>
   );
 }
+

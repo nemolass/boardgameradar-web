@@ -1,6 +1,6 @@
 ﻿import { getStoreLogistics, type StoreLogisticsIndex } from "../data/storeLogistics";
 import type { EnrichedDeal, EnrichedOffer, StoreLogisticsInfo, ZoneKey } from "../types/radar";
-import type { HotDealItem } from "../components/WhatsHotSection";
+import type { DiscountBasis, HotDealItem } from "../components/WhatsHotSection";
 import type { CatalogGameGroup, StoreOfferEntry } from "../components/CatalogAccordionSection";
 
 const ZONE_REGION_LABELS: Record<ZoneKey, string> = {
@@ -21,10 +21,6 @@ export function resolveStoreRegionLabel(
   return ZONE_REGION_LABELS[zone] ?? "Sin especificar";
 }
 
-/**
- * Adapta EnrichedDeal[] -> HotDealItem[] para WhatsHotSection.
- * Filtra precios <= 0 y solo incluye juegos con descuento positivo.
- */
 export function buildHotDealItems(
   deals: EnrichedDeal[],
   activeZone: ZoneKey,
@@ -36,13 +32,14 @@ export function buildHotDealItems(
     const price = deal.bestPriceNum;
     if (price === null || price <= 0) continue;
 
-    // Usa pctBelowMedianNum si existe; si no, calcula contra allTimeLowNum
     let discountPct = deal.pctBelowMedianNum ?? 0;
     let referencePrice: number | null = deal.medianPriceNum;
+    let referenceBasis: DiscountBasis = "median";
 
     if (discountPct <= 0 && deal.allTimeLowNum !== null && deal.allTimeLowNum > price) {
       discountPct = ((deal.allTimeLowNum - price) / deal.allTimeLowNum) * 100;
       referencePrice = deal.allTimeLowNum;
+      referenceBasis = "all_time_low";
     }
 
     if (discountPct <= 0) continue;
@@ -63,6 +60,7 @@ export function buildHotDealItems(
       region: resolveStoreRegionLabel(logistics, activeZone),
       price,
       referencePrice,
+      referenceBasis,
       discountPct,
       productUrl,
       inStock: Boolean(anyDeal.in_stock ?? true),
@@ -72,10 +70,6 @@ export function buildHotDealItems(
   return items;
 }
 
-/**
- * Adapta EnrichedOffer[] (y un mapa opcional game_id -> title) -> CatalogGameGroup[]
- * para CatalogAccordionSection.
- */
 export function buildCatalogGameGroups(
   offers: EnrichedOffer[],
   titleByGameId: Map<string, string>,
@@ -102,7 +96,10 @@ export function buildCatalogGameGroups(
 
     const existing = byGame.get(offer.game_id);
     if (existing) {
-      existing.offers.push(entry);
+      const dup = existing.offers.some(
+        (o) => o.storeName === entry.storeName && o.productUrl === entry.productUrl
+      );
+      if (!dup) existing.offers.push(entry);
     } else {
       byGame.set(offer.game_id, { title, offers: [entry] });
     }
@@ -114,4 +111,3 @@ export function buildCatalogGameGroups(
     offers: data.offers,
   }));
 }
-
