@@ -53,6 +53,43 @@ export const STORE_LOGISTICS_BY_HOST: Record<string, Partial<StoreLogisticsInfo>
   "araucaniajuegos.cl": { zone: "regiones", pickupCities: ["Temuco"] },
   "revaruk.cl": { zone: "regiones", pickupCities: ["Concepción"] },
   "aukinko.cl": { zone: "regiones", pickupCities: ["Valdivia"] },
+
+  // Directorio ampliado (tiendas chilenas adicionales)
+  "lafortaleza.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "caramba.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "shivano.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "planetaloz.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "griffin.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "diverti.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "patiogeek.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "cartonespesados.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "updown.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "vudugaming.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "mesadevaras.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "playkingdom.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "kingo.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "spells.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "demente.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "wargaming.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "guilddreams.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "aldeajuegos.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "clevertoys.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "manahouse.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "mirzu.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "eldado.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "lautaro.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "juguemosotra.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "rivendel.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "chileboardgames.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "dondejuego.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "topotoken.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "takanodan.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "elarcanista.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "ludopalooza.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "playset.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "soletta.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "juegomania.cl": { zone: "santiago", pickupCities: ["Santiago"] },
+  "dracarys.cl": { zone: "santiago", pickupCities: ["Santiago"] },
 };
 
 export interface StoreLogisticsIndex {
@@ -139,4 +176,5 @@ export function getStoreLogistics(
     notes: override.notes,
   };
 }
+
 
